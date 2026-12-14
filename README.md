@@ -13,14 +13,14 @@ Works with Claude Code, Codex, Cursor, OpenCode, and every other agent the [`ski
 
 ## video-search
 
-- Extracts title, year, season/episode, and quality requirements from a natural-language request, then queries a public index (`skills/video-search/scripts/btsearch.py`).
-- Ranks and filters candidates by type, quality, year, and size; returns full magnet links plus partial file listings.
+- Extracts core title, year, season/episode, and quality requirements from a natural-language request, then queries a public index using OS-native scripts (`skills/video-search/scripts/btsearch.sh` on macOS/Linux or `skills/video-search/scripts/btsearch.ps1` on Windows).
+- Deduplicates, blocks unsafe/adult noise, ranks candidates by title coverage, type, quality, year, and popularity, and returns compact JSON or text results with full magnet links and partial file listings.
 - Presents 2–3 distinct candidates with an explicit recommendation, and labels every quality claim as *stated*, not verified.
 - Saves and plays a chosen release via an already installed PikPak CLI; searching needs neither CLI nor account. The skill never downloads or runs third-party installers.
 
 ### Requirements
 
-- Python 3.10+ and HTTPS network access for search (no login or cookies).
+- No Python or Node.js runtime required: uses built-in `sh` + `curl` on macOS/Linux (with built-in `perl`, `osascript`, or `node`) and built-in PowerShell 5.1+ on Windows, plus HTTPS network access (no login or cookies).
 - Optional, user-installed PikPak CLI for saving/playback; the separate `pikpak-cli` skill is optional.
 
 ## pikpak-drop

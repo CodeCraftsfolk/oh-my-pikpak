@@ -2,9 +2,9 @@
 name: video-search
 description: >-
   Search BT magnet sources for films and shows (movies, TV series, anime, documentaries; adult titles, performers, or product codes may also be searched when the user explicitly asks for them), and compare releases, years, quality labels, sizes, and episode info; once the user picks one, hand it to PikPak to save and play. Use when the user says "I want to watch X", "watch a movie", "watch a show", "find a source/copy", "4K / Chinese subs / complete season", names an adult title/performer/code, or says "where can I watch X" / "find a copy of X" and actually needs a source — even without saying "search". If no title is given, ask about preferences or help pick one first; a bare "watch something" is treated as ordinary film/TV. Do not trigger for pure reviews/plot explanations, streaming-service comparisons, or video production/transcoding/subtitle translation. If the user already has a magnet link and only wants it saved, or only wants to manage cloud storage, use pikpak-cli directly.
-compatibility: Python 3.10+, HTTPS network access; optional preinstalled PikPak CLI for saving/playback.
+compatibility: macOS/Linux (sh + curl) or Windows (PowerShell 5.1+), HTTPS network access; optional preinstalled PikPak CLI for saving/playback.
 metadata:
-  version: "0.1.1"
+  version: "0.2.0"
 ---
 
 # Film/TV Source Search and PikPak Saving
@@ -36,25 +36,36 @@ If the user has their own code, pass that code with `--affiliate` instead. Plain
 
 ## Search
 
-First extract the core title, year, season/episode, and quality requirements from the natural-language request. The script is not a natural-language intent parser; do not pass a whole sentence like "tonight I want to watch … with my family". If the title is unclear, ask; if actors or year are enough to disambiguate, search directly. For example, Brigitte Lin and Maggie Cheung point to the 1992 *New Dragon Gate Inn* (《新龙门客栈》), so do not search for the 1967 *Dragon Inn* (《龙门客栈》) instead.
+First extract the core title, year, season/episode, and quality requirements from the natural-language request. The script sends the query directly to the index without rewriting: pass only the bare core title/keywords, stripping quality labels (e.g. `4K`, `1080p`, `中字`) and episode numbers (e.g. `第3集`, `S01E03`) yourself and passing `--type`/`--quality`/`--year` (or `-Type`/`-Quality`/`-Year` on Windows) as flags instead. Season packs are usually named "全12集" rather than "第3集", so searching the bare series title gives much better recall; verify episode presence manually afterwards. If the title is unclear, ask; if actors or year are enough to disambiguate, search directly. For example, Brigitte Lin and Maggie Cheung point to the 1992 *New Dragon Gate Inn* (《新龙门客栈》), so do not search for the 1967 *Dragon Inn* (《龙门客栈》) instead.
+
+On macOS / Linux (`sh` + `curl`):
 
 ```bash
-python3 <skill-dir>/scripts/btsearch.py "沙丘2" --type movie --quality 4k --show-files --json          # Dune: Part Two
-python3 <skill-dir>/scripts/btsearch.py "漫长的季节 第3集" --type tv --json                             # The Long Season, episode 3
-python3 <skill-dir>/scripts/btsearch.py "新龙门客栈" --year 1992 --json                                 # New Dragon Gate Inn
-python3 <skill-dir>/scripts/btsearch.py "<explicit adult title or code>" --adult --json
+sh <skill-dir>/scripts/btsearch.sh "沙丘2" --type movie --quality 4k --show-files --json     # Dune: Part Two
+sh <skill-dir>/scripts/btsearch.sh "漫长的季节" --type tv --show-files --json                # The Long Season (keep ep 3 as your own filter)
+sh <skill-dir>/scripts/btsearch.sh "新龙门客栈" --year 1992 --json                           # New Dragon Gate Inn
+sh <skill-dir>/scripts/btsearch.sh "<explicit adult title or code>" --adult --json
 ```
 
-Common options:
-- `-n 8`: number of results; `--pages 2`: pages to fetch, 50 items per page.
-- `--type movie|tv|any`, `--quality 4k|1080p|720p|any`, `--year`: ranking preferences, not match guarantees. Still check year, release, and resolution before replying.
-- `--max-gb` / `--min-gb`: size filters, computed in units of 1024³ bytes.
-- `--show-files`: show some file names provided by the index; `--json`: structured output.
-- `--loose`: keep weakly related candidates for alias lookup; this does not license returning irrelevant content.
-- `--adult`: enable only when the user explicitly asks for an adult title, performer, or code; ordinary searches still filter adult keyword noise.
-- `--base https://new-domain` or `BTBIRD_BASE`: only for a new, confirmed domain provided by the user; do not switch sites arbitrarily because of network errors.
+On Windows (built-in PowerShell 5.1+):
 
-Quality terms and episode numbers may be stripped before searching to improve recall of packs; keep them as preferences and verify manually. The first page carries no offset; later pages use the server's next_offset — never reuse a cursor from another query.
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\scripts\btsearch.ps1" "沙丘2" -Type movie -Quality 4k -ShowFiles -Json
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\scripts\btsearch.ps1" "漫长的季节" -Type tv -ShowFiles -Json
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\scripts\btsearch.ps1" "新龙门客栈" -Year 1992 -Json
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\scripts\btsearch.ps1" "<explicit adult title or code>" -Adult -Json
+```
+
+Common options (`sh` / PowerShell):
+- `-n 12` / `-Top 12` (default `12`): number of results; `--pages 2` / `-Pages 2`: pages to fetch, 50 items per page.
+- `--type movie|tv|any` (`-Type`), `--quality 4k|1080p|720p|any` (`-Quality`), `--year` (`-Year`): ranking preferences, not match guarantees. Still check year, release, resolution (especially distinguishing "4K修复" restoration labels from true 2160p), and episode completeness before replying.
+- `--min-gb` / `--max-gb` (`-MinGb` / `-MaxGb`): size filters, computed in units of 1024³ bytes.
+- `--show-files` (`-ShowFiles`): show up to 4 file names in text output; `--json` (`-Json`): structured output (always includes up to 6 `sub_files`).
+- `--loose` (`-Loose`): keep weakly related candidates for alias lookup; this does not license returning irrelevant content.
+- `--adult` (`-Adult`): enable only when the user explicitly asks for an adult title, performer, or code; ordinary searches still filter adult keyword noise.
+- `--base https://new-domain` (`-Base`) or `BTBIRD_BASE`: only for a new, confirmed domain provided by the user; do not switch sites arbitrarily because of network errors.
+
+The first page carries no offset; later pages use the server's next_offset — never reuse a cursor from another query.
 
 ## Choosing and Replying
 
@@ -100,6 +111,6 @@ Only perform the save/play operations the user requested; do not delete existing
 
 - No results: retry with well-founded aliases/English titles or shorter queries; try only a few variants per search, not endless exploration.
 - Network/API failures: report them separately from "not found"; if paging failed, say only partial results were obtained.
-- TLS verification failure: fix the local CA store or configure trusted certificates via `SSL_CERT_FILE`; never disable verification.
+- TLS verification failure: on macOS/Linux fix the local CA store or configure trusted certificates via `SSL_CERT_FILE`; on Windows update/repair the OS trusted root CA store; never disable verification.
 - Domain changes: accept only site configs provided by the user or verified from trusted sources.
 - Account or quota issues: guide login/quota checks based on PikPak's actual error; do not promise signup rewards or commercial benefits.
